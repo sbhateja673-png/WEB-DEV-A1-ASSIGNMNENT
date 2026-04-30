@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Event Dashboard</title>
+  <style>
+    *{box-sizing:border-box;font-family:Arial,sans-serif}
+    body{
+      margin:0;
+      background:linear-gradient(135deg,#89f7fe,#66a6ff);
+      min-height:100vh;
+      color:#222;
+      position:relative;
+      overflow-x:hidden;
+    }
+    .sun{
+      width:120px;height:120px;border-radius:50%;
+      position:fixed;top:30px;right:40px;display:block;
+      background:radial-gradient(circle,rgba(255,230,120,1),rgba(255,190,60,.35),transparent 70%);
+      box-shadow:0 0 40px rgba(255,200,0,.3);
+      pointer-events:none;
+    }
+    .rain{
+      position:fixed;inset:0;pointer-events:none;
+    }
+    .drop{
+      position:absolute;width:2px;height:14px;
+      background:rgba(255,255,255,.75);
+      border-radius:10px;
+    }
+    .wrap{width:92%;max-width:1050px;margin:25px auto;position:relative;z-index:1}
+    h1{text-align:center;color:#fff}
+    .top-btns{text-align:center;margin-bottom:15px}
+    .top-btns button,.tabs button,.add-btn{
+      border:none;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:bold
+    }
+    .top-btns button{margin:0 5px;background:rgba(255,255,255,.25);color:#fff}
+    .active-btn{background:#6d28d9 !important;color:#fff !important}
+    .main{display:grid;grid-template-columns:300px 1fr;gap:18px}
+    .box{
+      background:rgba(255,255,255,.92);padding:18px;border-radius:18px;
+      box-shadow:0 8px 22px rgba(0,0,0,.12)
+    }
+    input,select,textarea,.add-btn{
+      width:100%;padding:10px;margin-bottom:10px;border-radius:10px;border:1px solid #ccc
+    }
+    textarea{height:70px;resize:none}
+    .add-btn{background:linear-gradient(90deg,#7c3aed,#4f46e5);color:#fff}
+    .tabs{display:flex;gap:10px;margin-bottom:12px}
+    .tabs button{flex:1;background:#ede9fe;color:#4c1d95}
+    .list{display:grid;gap:10px;min-height:200px}
+    .card{
+      position:relative;background:#f8fafc;border-left:5px solid #7c3aed;
+      padding:12px;border-radius:12px;cursor:pointer
+    }
+    .selected{background:#ede9fe}
+    .del{
+      position:absolute;top:8px;right:8px;width:24px;height:24px;
+      border:none;border-radius:50%;background:#ef4444;color:#fff;cursor:pointer
+    }
+    .tag{
+      display:inline-block;margin-top:8px;padding:4px 8px;border-radius:20px;
+      background:#ddd6fe;color:#5b21b6;font-size:12px
+    }
+    .demo{margin-top:18px}
+    #demoBox{
+      margin-top:10px;padding:12px;border-radius:12px;
+      background:#f9fafb;border:1px solid #ddd;line-height:1.6
+    }
+    @media(max-width:800px){.main{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="sun" id="sun"></div>
+  <div class="rain" id="rain"></div>
+
+  <div class="wrap">
+    <h1>Smart Event Dashboard</h1>
+
+    <div class="top-btns">
+      <button id="sunnyBtn" class="active-btn">Sunny</button>
+      <button id="rainyBtn">Rainy</button>
+    </div>
+
+    <div class="main">
+      <div class="box">
+        <h2>Add New Event</h2>
+        <form id="form">
+          <input type="text" id="title" placeholder="Event Title" required>
+          <input type="date" id="date" required>
+          <input type="time" id="time" required>
+          <select id="category" required>
+            <option value="">Select Category</option>
+            <option>Workshop</option>
+            <option>Seminar</option>
+            <option>Hackathon</option>
+            <option>Meeting</option>
+          </select>
+          <textarea id="desc" placeholder="Description" required></textarea>
+          <button class="add-btn" type="submit">Add Event</button>
+        </form>
+      </div>
+
+      <div class="box">
+        <h2>My Events</h2>
+        <div class="tabs">
+          <button id="allBtn" class="active-btn">All</button>
+          <button id="upcomingBtn">Upcoming</button>
+        </div>
+        <div class="list" id="list">
+          <p>No events added yet.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="box demo">
+      <h2>DOM Manipulation Demo</h2>
+      <div id="demoBox">Add, select, or delete an event to see DOM changes here.</div>
+    </div>
+  </div>
+
+  <script>
+    var form = document.getElementById("form");
+    var list = document.getElementById("list");
+    var demoBox = document.getElementById("demoBox");
+    var allBtn = document.getElementById("allBtn");
+    var upcomingBtn = document.getElementById("upcomingBtn");
+    var sunnyBtn = document.getElementById("sunnyBtn");
+    var rainyBtn = document.getElementById("rainyBtn");
+    var rain = document.getElementById("rain");
+    var sun = document.getElementById("sun");
+
+    var events = [];
+    var mode = "all";
+    var drops = [];
+
+    form.addEventListener("submit", function(e){
+      e.preventDefault();
+
+      var item = {
+        id: Date.now(),
+        title: document.getElementById("title").value,
+        date: document.getElementById("date").value,
+        time: document.getElementById("time").value,
+        category: document.getElementById("category").value,
+        desc: document.getElementById("desc").value
+      };
+
+      events.push(item);
+      form.reset();
+      showEvents();
+      demoBox.innerHTML = "<b>Action:</b> Event added";
+      demoBox.style.background = "#ecfeff";
+    });
+
+    function showEvents(){
+      list.innerHTML = "";
+      var today = new Date().toISOString().split("T")[0];
+      var count = 0;
+
+      for(var i=0;i<events.length;i++){
+        if(mode === "upcoming" && events[i].date < today){
+          continue;
+        }
+
+        count++;
+
+        var card = document.createElement("div");
+        card.className = "card";
+        card.setAttribute("data-id", events[i].id);
+        card.innerHTML =
+          "<button class='del'>×</button>" +
+          "<h3>" + events[i].title + "</h3>" +
+          "<p>" + events[i].date + " | " + events[i].time + "</p>" +
+          "<p>" + events[i].desc + "</p>" +
+          "<span class='tag'>" + events[i].category + "</span>";
+
+        list.appendChild(card);
+      }
+
+      if(count === 0){
+        list.innerHTML = "<p>No events found.</p>";
+      }
+    }
+
+    list.addEventListener("click", function(e){
+      var card = e.target.closest(".card");
+      if(!card) return;
+
+      var id = Number(card.getAttribute("data-id"));
+
+      if(e.target.classList.contains("del")){
+        for(var i=0;i<events.length;i++){
+          if(events[i].id === id){
+            events.splice(i,1);
+            break;
+          }
+        }
+        showEvents();
+        demoBox.innerHTML = "<b>Action:</b> Event deleted using event delegation";
+        demoBox.style.background = "#fff1f2";
+        return;
+      }
+
+      var allCards = document.querySelectorAll(".card");
+      for(var j=0;j<allCards.length;j++){
+        allCards[j].classList.remove("selected");
+      }
+
+      card.classList.add("selected");
+      demoBox.innerHTML = "<b>Selected:</b> " + card.querySelector("h3").innerText;
+      demoBox.style.background = "#f5f3ff";
+    });
+
+    allBtn.addEventListener("click", function(){
+      mode = "all";
+      allBtn.classList.add("active-btn");
+      upcomingBtn.classList.remove("active-btn");
+      showEvents();
+    });
+
+    upcomingBtn.addEventListener("click", function(){
+      mode = "upcoming";
+      upcomingBtn.classList.add("active-btn");
+      allBtn.classList.remove("active-btn");
+      showEvents();
+    });
+
+    sunnyBtn.addEventListener("click", function(){
+      document.body.style.background = "linear-gradient(135deg,#89f7fe,#66a6ff)";
+      sun.style.display = "block";
+      sunnyBtn.classList.add("active-btn");
+      rainyBtn.classList.remove("active-btn");
+      clearRain();
+    });
+
+    rainyBtn.addEventListener("click", function(){
+      document.body.style.background = "linear-gradient(135deg,#4b79a1,#283e51)";
+      sun.style.display = "none";
+      rainyBtn.classList.add("active-btn");
+      sunnyBtn.classList.remove("active-btn");
+      makeRain();
+    });
+
+    function makeRain(){
+      clearRain();
+      for(var i=0;i<60;i++){
+        var d = document.createElement("div");
+        d.className = "drop";
+        rain.appendChild(d);
+
+        drops.push({
+          el:d,
+          x:Math.random()*window.innerWidth,
+          y:Math.random()*window.innerHeight,
+          speed:4 + Math.random()*4
+        });
+      }
+    }
+
+    function clearRain(){
+      for(var i=0;i<drops.length;i++){
+        drops[i].el.remove();
+      }
+      drops = [];
+    }
+
+    function rainMove(){
+      for(var i=0;i<drops.length;i++){
+        drops[i].y += drops[i].speed;
+        drops[i].x -= 1;
+
+        if(drops[i].y > window.innerHeight){
+          drops[i].y = -20;
+          drops[i].x = Math.random()*window.innerWidth;
+        }
+
+        drops[i].el.style.transform =
+          "translate(" + drops[i].x + "px," + drops[i].y + "px) rotate(20deg)";
+      }
+      requestAnimationFrame(rainMove);
+    }
+
+    rainMove();
+  </script>
+</body>
+</html>
